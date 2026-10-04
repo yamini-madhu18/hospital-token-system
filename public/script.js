@@ -21,12 +21,22 @@ document.getElementById('tokenForm').addEventListener('submit', async function(e
   });
 
   const newToken = await res.json();
-
   const resultDiv = document.getElementById('result');
+
+  if (!res.ok) {
+    resultDiv.innerText = `⚠️ ${newToken.error || 'Something went wrong'}`;
+    resultDiv.style.background = '#fef2f2';
+    resultDiv.style.color = '#dc2626';
+    resultDiv.classList.add('show');
+    document.getElementById('qrContainer').innerHTML = '';
+    return;
+  }
+
+  resultDiv.style.background = '';
+  resultDiv.style.color = '';
   resultDiv.innerHTML = `✅ Token #${newToken.id} generated for ${newToken.name} (${newToken.department})`;
   resultDiv.classList.add('show');
 
-  // Fetch and show the QR code for this token
   const qrRes = await fetch(`/api/qrcode/${newToken.id}/${encodeURIComponent(newToken.department)}`);
   const qrData = await qrRes.json();
 

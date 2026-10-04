@@ -4,6 +4,7 @@ const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
 const cors = require('cors');
+const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
 const session = require('express-session');
 const connectMongo = require('connect-mongo');
@@ -42,8 +43,10 @@ async function sendEmail(to, subject, content, attachments = [], isHtml = false)
 }
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
+
 
 app.use(session({
   secret: process.env.SESSION_SECRET,
@@ -53,6 +56,14 @@ app.use(session({
   cookie: { maxAge: 1000 * 60 * 60 * 8 }
 }));
 
+// Limit how many tokens one visitor can register in a time window
+const registrationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 30, // 30 registrations per IP per window
+  message: { error: 'Too many registrations from this device. Please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false
+});
 app.use(express.static('public'));
 
 const server = http.createServer(app);
@@ -155,10 +166,13 @@ async function broadcast() {
   io.emit('queueUpdate', withEstimates);
 }
 
-app.post('/api/tokens', async (req, res) => {
-  const { name, department, email } = req.body;
+app.post('/api/tokens', registrationLimiter, async (req, res) => {
+  const { name, department, email } = req.body || {};
   if (!name || !department) return res.status(400).json({ error: 'Name and department required' });
-  if (!DEPARTMENTS.includes(department)) return res.status(400).json({ error: 'Invalid department' });
+    if (!DEPARTMENTS.includes(department)) return res.status(400).json({ error: 'Invalid department' });
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Invalid email address' });
+  }
 
   const countInDept = await Token.countDocuments({ department });
   const newToken = new Token({ id: countInDept + 1, name, department, email, status: 'Waiting' });
