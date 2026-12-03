@@ -126,6 +126,7 @@ button:hover {
 .waiting { border-left-color: #f59e0b !important; }
 .inprogress { border-left-color: #ea580c !important; background: #fff7ed !important; font-weight: 700; }
 .done { border-left-color: #10b981 !important; color: #9ca3af; text-decoration: line-through; }
+.noshow { border-left-color: #f59e0b !important; color: #b45309; font-style: italic; }
 
 #nowServing {
   color: #667eea;

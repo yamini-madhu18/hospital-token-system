@@ -1,4 +1,5 @@
 require('dotenv').config();
+require('node:dns').setServers(['8.8.8.8', '8.8.4.4']);
 const express = require('express');
 const http = require('http');
 const path = require('path');
@@ -255,6 +256,7 @@ app.get('/api/token-status/:tokenId/:department', async (req, res) => {
   });
 
   const avgMinutes = await getAverageMinutes(department);
+  
 
   res.json({
     token: myToken,
@@ -270,6 +272,35 @@ app.post('/api/call-next', requireDoctor, async (req, res) => {
   const current = await Token.findOne({ department, status: 'In Progress' });
   if (current) {
     current.status = 'Done';
+    current.doneAt = new Date();
+    await current.save();
+  }
+
+  const next = await Token.findOne({ department, status: 'Waiting' }).sort({ createdAt: 1 });
+  if (next) {
+    next.status = 'In Progress';
+    next.startedAt = new Date();
+    await next.save();
+
+    sendEmail(next.email, "It's your turn!", `Hi ${next.name}, please proceed to the ${department} counter now. Your token is #${next.id}.`);
+
+    const upcoming = await Token.findOne({ department, status: 'Waiting' }).sort({ createdAt: 1 });
+    if (upcoming) {
+      sendEmail(upcoming.email, "You're next!", `Hi ${upcoming.name}, you're next in line for ${department}. Please be ready — token #${upcoming.id}.`);
+    }
+  }
+
+  await broadcast();
+  res.json(next || null);
+});
+
+// Mark the current "In Progress" patient as a no-show, then call the next one
+app.post('/api/no-show', requireDoctor, async (req, res) => {
+  const department = req.session.staff.department;
+
+  const current = await Token.findOne({ department, status: 'In Progress' });
+  if (current) {
+    current.status = 'No Show';
     current.doneAt = new Date();
     await current.save();
   }

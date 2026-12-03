@@ -32,6 +32,17 @@ document.getElementById('callNextBtn').addEventListener('click', async function(
   await res.json();
 });
 
+document.getElementById('noShowBtn').addEventListener('click', async function() {
+  if (!confirm('Mark the current patient as a no-show and call the next one?')) return;
+
+  const res = await fetch('/api/no-show', {
+    method: 'POST',
+    credentials: 'include'
+  });
+  if (res.status === 401) { window.location.href = '/login.html'; return; }
+  await res.json();
+});
+
 document.getElementById('resetBtn').addEventListener('click', async function() {
   if (confirm('Reset the ENTIRE queue for ALL departments? This cannot be undone.')) {
     await fetch('/api/reset', { method: 'POST', credentials: 'include' });
@@ -55,7 +66,13 @@ function renderAdminQueue() {
       text += ` — ~${token.estimatedWaitMinutes} min wait`;
     }
     li.innerText = text;
-    li.classList.add(token.status === 'Waiting' ? 'waiting' : token.status === 'In Progress' ? 'inprogress' : 'done');
+
+    let statusClass = 'done';
+    if (token.status === 'Waiting') statusClass = 'waiting';
+    else if (token.status === 'In Progress') statusClass = 'inprogress';
+    else if (token.status === 'No Show') statusClass = 'noshow';
+    li.classList.add(statusClass);
+
     list.appendChild(li);
   });
 
